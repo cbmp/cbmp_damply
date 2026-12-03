@@ -751,11 +751,19 @@ def plan_batch_audit(
 		root, topdown=True, onerror=log_walk_error
 	):
 		current_path = Path(current)
+
+		def include_child_directory(name: str) -> bool:
+			child_path = current_path / name
+			if child_path == audit_dir:
+				return False
+			try:
+				return not child_path.is_symlink()
+			except OSError as error:
+				logger.warning(f'Unable to inspect directory {child_path}: {error}')
+				return False
+
 		child_dirs[:] = sorted(
-			name
-			for name in child_dirs
-			if current_path / name != audit_dir
-			and not (current_path / name).is_symlink()
+			name for name in child_dirs if include_child_directory(name)
 		)
 		children[current_path] = [current_path / name for name in child_dirs]
 		for child in children[current_path]:
